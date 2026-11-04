@@ -1,6 +1,16 @@
 const fs = require("fs");
 const glob = require("glob");
-// const { range } = require("../utils");
+
+// Variants in the order they appear in the CSV/LaTeX output.
+// The first five rows/columns match the original study; CSR is appended so the
+// original columns keep their position.
+const VARIANTS = [
+  { prefix: "cf-edge", label: "CF SSR" },
+  { prefix: "cf-edge-with-isr", label: "CF ISR" },
+  { prefix: "cf-vanilla", label: "CF SSG" },
+  { prefix: "netlify-vanilla", label: "Netlify SSG" },
+  { prefix: "cf-csr", label: "CF CSR" },
+];
 
 function getReportsConfiguration(prefix) {
   return {
@@ -13,162 +23,110 @@ function getReportsConfiguration(prefix) {
 }
 
 function printCSV() {
-  // Check the output JSON files for possible audits
+  // Check the output JSON files for possible audits.
+  // LCP is printed in addition to the original metrics because for CSR the
+  // largest content appears only after client rendering.
   const auditTypes = [
     "first-contentful-paint",
     "server-response-time",
     "interactive",
+    "largest-contentful-paint",
   ];
 
   auditTypes.forEach((auditType) => {
-    const edgeIndexFCPs = readAudits("cf-edge-index-", auditType);
-    const edgePageFCPs = readAudits("cf-edge-page-", auditType);
-    const edgeWithIsrIndexFCPs = readAudits(
-      "cf-edge-with-isr-index-",
-      auditType
-    );
-    const edgeWithIsrPageFCPs = readAudits("cf-edge-with-isr-page-", auditType);
-    const vanillaIndexFCPs = readAudits("cf-vanilla-index-", auditType);
-    const vanillaPageFCPs = readAudits("cf-vanilla-page-", auditType);
-    const netlifyIndexFCPs = readAudits("netlify-vanilla-index-", auditType);
-    const netlifyPageFCPs = readAudits("netlify-vanilla-page-", auditType);
+    const columns = [];
+    const legend = [];
 
-    function pickRow(i) {
-      return `${i + 1},${edgeIndexFCPs[i]},${edgePageFCPs[i]},${
-        edgeWithIsrIndexFCPs[i]
-      },${edgeWithIsrPageFCPs[i]},${vanillaIndexFCPs[i]},${
-        vanillaPageFCPs[i]
-      },${netlifyIndexFCPs[i]},${netlifyPageFCPs[i]}`;
-    }
+    VARIANTS.forEach(({ prefix, label }) => {
+      ["index", "page"].forEach((pageType) => {
+        const values = readAudits(`${prefix}-${pageType}-`, auditType);
+
+        if (values.length) {
+          columns.push(values);
+          legend.push(`${label} ${pageType === "index" ? "index" : "post"}`);
+        }
+      });
+    });
+
+    if (!columns.length) return;
+
+    const letters = columns.map((_, i) => String.fromCharCode(98 + i)); // b, c, ...
 
     console.log(`\nAudit type: ${auditType}`);
+    console.log(
+      `Columns: ${letters.map((l, i) => `${l} = ${legend[i]}`).join(", ")}`
+    );
     // This output should go to main.tex
-    console.log(`a,b,c,d,e,f,g,h,i
-${range(5)
-  .map((i) => pickRow(i))
-  .join("\n")}`);
+    console.log(
+      `a,${letters.join(",")}
+${range(Math.max(...columns.map((c) => c.length)))
+  .map((i) => `${i + 1},${columns.map((c) => c[i]).join(",")}`)
+  .join("\n")}`
+    );
   });
 }
 
-// TODO: This code could be condensed a lot
 function printTable() {
-  // Check the output JSON files for possible audits
-  const auditTypes = [
-    "first-contentful-paint",
-    // Skip TTI as it seems to follow FCP closely
-    // "interactive",
-    "server-response-time",
-  ];
-  const calculatedRows = {
-    ssrIndex: {},
-    ssrPost: {},
-    isrIndex: {},
-    isrPost: {},
-    ssgIndex: {},
-    ssgPost: {},
-    netlifySsgIndex: {},
-    netlifySsgPost: {},
-  };
+  const rows = [];
 
-  auditTypes.forEach((auditType) => {
-    const edgeIndexValues = readAudits("cf-edge-index-", auditType);
-    const edgePageValues = readAudits("cf-edge-page-", auditType);
-    const edgeWithIsrIndexValues = readAudits(
-      "cf-edge-with-isr-index-",
-      auditType
-    );
-    const edgeWithIsrPageValues = readAudits(
-      "cf-edge-with-isr-page-",
-      auditType
-    );
-    const ssgIndexValues = readAudits("cf-vanilla-index-", auditType);
-    const ssgPageValues = readAudits("cf-vanilla-page-", auditType);
-    const netlifyIndexValues = readAudits("netlify-vanilla-index-", auditType);
-    const netlifyPageValues = readAudits("netlify-vanilla-page-", auditType);
+  VARIANTS.forEach(({ prefix, label }) => {
+    [
+      ["index", "index"],
+      ["page", "post"],
+    ].forEach(([pageType, name]) => {
+      const fcp = summarize(
+        readAudits(`${prefix}-${pageType}-`, "first-contentful-paint")
+      );
+      const srt = summarize(
+        readAudits(`${prefix}-${pageType}-`, "server-response-time")
+      );
 
-    calculatedRows.ssrIndex[auditType] = {
-      firstRun: edgeIndexValues[0],
-      median: median(edgeIndexValues.slice(1)),
-      average: average(edgeIndexValues.slice(1)),
-    };
-    calculatedRows.ssrPost[auditType] = {
-      firstRun: edgePageValues[0],
-      median: median(edgePageValues.slice(1)),
-      average: average(edgePageValues.slice(1)),
-    };
-    calculatedRows.isrIndex[auditType] = {
-      firstRun: edgeWithIsrIndexValues[0],
-      median: median(edgeWithIsrIndexValues.slice(1)),
-      average: average(edgeWithIsrIndexValues.slice(1)),
-    };
-    calculatedRows.isrPost[auditType] = {
-      firstRun: edgeWithIsrPageValues[0],
-      median: median(edgeWithIsrPageValues.slice(1)),
-      average: average(edgeWithIsrPageValues.slice(1)),
-    };
-    calculatedRows.ssgIndex[auditType] = {
-      firstRun: ssgIndexValues[0],
-      median: median(ssgIndexValues.slice(1)),
-      average: average(ssgIndexValues.slice(1)),
-    };
-    calculatedRows.ssgPost[auditType] = {
-      firstRun: ssgPageValues[0],
-      median: median(ssgPageValues.slice(1)),
-      average: average(ssgPageValues.slice(1)),
-    };
-    calculatedRows.netlifySsgIndex[auditType] = {
-      firstRun: netlifyIndexValues[0],
-      median: median(netlifyIndexValues.slice(1)),
-      average: average(netlifyIndexValues.slice(1)),
-    };
-    calculatedRows.netlifySsgPost[auditType] = {
-      firstRun: netlifyPageValues[0],
-      median: median(netlifyPageValues.slice(1)),
-      average: average(netlifyPageValues.slice(1)),
-    };
+      if (!fcp || !srt) return;
+
+      rows.push(
+        `${label} ${name} & ${[
+          fcp.firstRun,
+          fcp.median,
+          fcp.average,
+          srt.firstRun,
+          srt.median,
+          srt.average,
+        ]
+          .map(Math.round)
+          .join(" & ")} \\\\\n`
+      );
+    });
   });
 
-  function getRow(name, property) {
-    return `${name} & ${Math.round(
-      calculatedRows[property]["first-contentful-paint"].firstRun
-    )} & ${Math.round(
-      calculatedRows[property]["first-contentful-paint"].median
-    )} & ${Math.round(
-      calculatedRows[property]["first-contentful-paint"].average
-    )} & ${Math.round(
-      calculatedRows[property]["server-response-time"].firstRun
-    )} & ${Math.round(
-      calculatedRows[property]["server-response-time"].median
-    )} & ${Math.round(
-      calculatedRows[property]["server-response-time"].average
-    )} \\\\\n`;
-  }
+  console.log(rows.join(""));
+}
 
-  const rows = [
-    ["CF SSR index", "ssrIndex"],
-    ["CF SSR post", "ssrPost"],
-    ["CF ISR index", "isrIndex"],
-    ["CF ISR post", "isrPost"],
-    ["CF SSG index", "ssgIndex"],
-    ["CF SSG post", "ssgPost"],
-    ["Netlify SSG index", "netlifySsgIndex"],
-    ["Netlify SSG post", "netlifySsgPost"],
-  ];
+// As in the original study: run 1 is reported separately (cold caches, ISR
+// first render); median and average are computed over runs 2-5.
+function summarize(values) {
+  if (!values.length) return null;
 
-  console.log(rows.map((row) => getRow(row[0], row[1])).join(""));
+  return {
+    firstRun: values[0],
+    median: median(values.slice(1)),
+    average: average(values.slice(1)),
+  };
 }
 
 function median(values) {
-  const amount = values.length;
+  // Sort a copy first; the original implementation took the middle element of
+  // the unsorted run order, which is not the median.
+  const sorted = [...values].sort((a, b) => a - b);
+  const amount = sorted.length;
 
   if (amount % 2) {
     // For example, length is 5 -> pick 2nd from a zero-indexed array
-    return values[Math.floor(amount / 2)];
+    return sorted[Math.floor(amount / 2)];
   }
 
   // For example, length is 6 -> pick average of indices 2 and 3
   return (
-    (values[Math.floor(amount / 2)] + values[Math.floor(amount / 2) - 1]) / 2
+    (sorted[Math.floor(amount / 2)] + sorted[Math.floor(amount / 2) - 1]) / 2
   );
 }
 
@@ -179,14 +137,22 @@ function average(values) {
 }
 
 function readAudits(pageType, auditType) {
-  const files = glob.sync("benchmark-output/" + pageType + "*-audit.json");
+  // Sort numerically by run number so run 10 does not come before run 2.
+  const files = glob
+    .sync("benchmark-output/" + pageType + "*-audit.json")
+    .filter((f) => /-\d+-audit\.json$/.test(f))
+    .sort((a, b) => runNumber(a) - runNumber(b));
 
   const audits = files.map((f) => fs.readFileSync(f)).map((d) => JSON.parse(d));
 
   return audits.map((a) => a["audits"][auditType]["numericValue"]);
 }
 
-function range(n, customizer) {
+function runNumber(file) {
+  return Number(file.match(/-(\d+)-audit\.json$/)[1]);
+}
+
+function range(n, customizer = (i) => i) {
   return Array.from(Array(n), (_, i) => customizer(i));
 }
 

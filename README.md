@@ -2,6 +2,8 @@
 
 This repository contains a simple benchmark against different site generation techniques.
 
+> **Extension:** a client-side rendering (CSR) variant has been added (`csr/`, `functions/api/csr/`). It follows the original methodology (same content, templates, 100 ms simulated server cost, Lighthouse/Autocannon setup). See [ERWEITERUNG-CSR.md](./ERWEITERUNG-CSR.md) (German) for design decisions and deviations.
+
 ## Edge server
 
 To run the edge server locally, do the following:

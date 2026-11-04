@@ -10,12 +10,13 @@
     "benchmark:scaling": "tsx ./benchmark-suites/scaling.ts",
     "benchmark:ssg": "tsx ./benchmark-suites/ssg.ts",
     "prebuild:cloudflare": "rm -rf ./dist",
-    "build:cloudflare": "npm run build:vanilla",
-    "build:all": "npm run build:breezewind && npm run build:11ty && npm run build:react && npm run build:vanilla",
+    "build:cloudflare": "npm run build:vanilla && npm run build:csr",
+    "build:all": "npm run build:breezewind && npm run build:11ty && npm run build:react && npm run build:vanilla && npm run build:csr",
     "build:breezewind": "tsx ./ssg/breezewind.ts",
     "build:11ty": "tsx ./ssg/11ty.ts",
     "build:react": "tsx ./ssg/react.ts",
     "build:vanilla": "tsx ./ssg/vanilla.ts",
+    "build:csr": "tsx ./csr/build.ts",
     "serve:benchmark": "serve -p 8788 ./benchmark-output",
     "serve:static": "serve -p 8788 ./dist",
     "autocannon": "node ./run-autocannon.js",
@@ -24,11 +25,16 @@
     "autocannon:edge-with-isr": "autocannon -d=30 https://ssg-benchmark.pages.dev/edge-with-isr/posts/",
     "autocannon:netlify": "autocannon -d=30 https://ssg-benchmark.netlify.app/vanilla/posts/",
     "autocannon:ssg": "autocannon -d=30 https://ssg-benchmark.pages.dev/vanilla/posts/",
+    "autocannon:csr": "autocannon -d=30 https://ssg-benchmark.pages.dev/csr/posts/",
+    "autocannon:csr-api": "autocannon -d=30 https://ssg-benchmark.pages.dev/api/csr/posts",
     "autocannon:local:breezewind-on-edge": "autocannon -d=30 http://127.0.0.1:8788/breezewind-on-edge/posts/",
     "autocannon:local:edge": "autocannon -d=30 http://127.0.0.1:8788/edge/posts/",
     "autocannon:local:edge-with-isr": "autocannon -d=30 http://127.0.0.1:8788/edge-with-isr/posts/",
     "autocannon:local:ssg": "autocannon -d=30 http://localhost:5000/vanilla/posts/",
-    "playwright": "playwright test"
+    "autocannon:local:csr": "autocannon -d=30 http://127.0.0.1:8788/csr/posts/",
+    "autocannon:local:csr-api": "autocannon -d=30 http://127.0.0.1:8788/api/csr/posts",
+    "playwright": "playwright test",
+    "preview": "npm run build:cloudflare && wrangler pages dev dist --port 8788 --compatibility-date=2023-01-12"
   },
   "keywords": [],
   "author": "",
@@ -61,6 +67,7 @@
     "serve": "^14.1.2",
     "tslib": "^2.4.1",
     "tsx": "^3.12.2",
-    "typescript": "^4.9.4"
+    "typescript": "^4.9.4",
+    "esbuild": "^0.17.19"
   }
 }
