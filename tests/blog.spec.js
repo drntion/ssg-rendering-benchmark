@@ -21,7 +21,18 @@ const thresholds = {
   pwa: 10,
 };
 
-testSuites("cf", CF_URL, ["vanilla", "edge", "edge-with-isr", "csr"]);
+// Each variant runs with the standard content of the original study and with
+// 10x content (served under /x10/). Both sizes alternate inside every round.
+testSuites("cf", CF_URL, [
+  "vanilla",
+  "edge",
+  "edge-with-isr",
+  "csr",
+  "x10/vanilla",
+  "x10/edge",
+  "x10/edge-with-isr",
+  "x10/csr",
+]);
 if (NETLIFY_URL !== "none") {
   testSuites("netlify", NETLIFY_URL, ["vanilla"]);
 }
@@ -55,12 +66,14 @@ async function auditBlogIndex(type, prefix, name, n) {
     args: [`--remote-debugging-port=${port}`],
   });
   const page = await browser.newPage();
-  await page.goto(`${prefix}/${name}/posts/`);
 
+  // Lighthouse loads the URL itself. Do not page.goto() it first: that extra
+  // request would fill the ISR cache, so run 1 would never measure a cold render.
   await playAudit({
     page,
+    url: `${prefix}/${name}/posts/`,
     thresholds,
-    reports: getReportsConfiguration(type + "-" + name + "-index-" + n),
+    reports: getReportsConfiguration(type + "-" + name.replace("/", "-") + "-index-" + n),
     port,
   });
 
@@ -75,15 +88,19 @@ async function auditBlogPage(type, prefix, name, n) {
   const page = await browser.newPage();
   await page.goto(`${prefix}/${name}/posts/`);
 
-  // For CSR the links appear only after client rendering; the locator waits
-  // for them automatically, so the same step works for every variant.
-  const links = page.locator("a");
-  await links.first().click();
+  // Read the target of the first post link instead of clicking it: a click
+  // would request the post page once and fill the ISR cache before Lighthouse
+  // measures it. For CSR the links appear only after client rendering; the
+  // locator waits for them automatically, so this works for every variant.
+  const href = await page.locator("a").first().getAttribute("href");
+  const url = new URL(href, page.url()).href;
+  await page.goto("about:blank");
 
   await playAudit({
     page,
+    url,
     thresholds,
-    reports: getReportsConfiguration(type + "-" + name + "-page-" + n),
+    reports: getReportsConfiguration(type + "-" + name.replace("/", "-") + "-page-" + n),
     port,
   });
 

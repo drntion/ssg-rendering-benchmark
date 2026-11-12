@@ -10,6 +10,11 @@ const VARIANTS = [
   { prefix: "cf-vanilla", label: "CF SSG" },
   { prefix: "netlify-vanilla", label: "Netlify SSG" },
   { prefix: "cf-csr", label: "CF CSR" },
+  // 10x content variant
+  { prefix: "cf-x10-edge", label: "CF SSR 10x" },
+  { prefix: "cf-x10-edge-with-isr", label: "CF ISR 10x" },
+  { prefix: "cf-x10-vanilla", label: "CF SSG 10x" },
+  { prefix: "cf-x10-csr", label: "CF CSR 10x" },
 ];
 
 function getReportsConfiguration(prefix) {
@@ -31,6 +36,8 @@ function printCSV() {
     "server-response-time",
     "interactive",
     "largest-contentful-paint",
+    // Transferred bytes, to document how much the 10x content adds on the wire.
+    "total-byte-weight",
   ];
 
   auditTypes.forEach((auditType) => {
@@ -103,13 +110,17 @@ function printTable() {
 
 // As in the original study: run 1 is reported separately (cold caches, ISR
 // first render); median and average are computed over runs 2-5.
+// readAudits() returns one slot per run (null if that run is missing), so a
+// failed run 1 is reported as missing instead of shifting run 2 into its place.
 function summarize(values) {
   if (!values.length) return null;
 
+  const rest = values.slice(1).filter((v) => v != null);
+
   return {
-    firstRun: values[0],
-    median: median(values.slice(1)),
-    average: average(values.slice(1)),
+    firstRun: values[0] == null ? NaN : values[0],
+    median: rest.length ? median(rest) : NaN,
+    average: rest.length ? average(rest) : NaN,
   };
 }
 
@@ -143,9 +154,16 @@ function readAudits(pageType, auditType) {
     .filter((f) => /-\d+-audit\.json$/.test(f))
     .sort((a, b) => runNumber(a) - runNumber(b));
 
-  const audits = files.map((f) => fs.readFileSync(f)).map((d) => JSON.parse(d));
+  if (!files.length) return [];
 
-  return audits.map((a) => a["audits"][auditType]["numericValue"]);
+  const values = range(Math.max(...files.map(runNumber)), () => null);
+
+  files.forEach((f) => {
+    values[runNumber(f) - 1] =
+      JSON.parse(fs.readFileSync(f))["audits"][auditType]["numericValue"];
+  });
+
+  return values;
 }
 
 function runNumber(file) {

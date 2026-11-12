@@ -9,11 +9,13 @@
 import { postIndexTemplate, postTemplate } from "../templates/vanilla";
 import type { Post } from "../types";
 
-const BASE = "/csr/posts/";
-const API = "/api/csr/posts";
+// The 10x content variant is served under /x10/csr/ and reads from /api/x10/csr.
+const PREFIX = location.pathname.startsWith("/x10/") ? "/x10" : "";
+const BASE = `${PREFIX}/csr/posts/`;
+const API = `/api${PREFIX}/csr/posts`;
 
 async function main() {
-  const match = location.pathname.match(/^\/csr\/posts\/([^/]+)\/?$/);
+  const match = location.pathname.match(/^(?:\/x10)?\/csr\/posts\/([^/]+)\/?$/);
 
   if (match) {
     const res = await fetch(`${API}/${match[1]}`);

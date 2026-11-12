@@ -14,7 +14,9 @@ const { devices } = require("@playwright/test");
 const config = {
   testDir: "./tests",
   /* Maximum time one test can run for. */
-  timeout: 30 * 1000,
+  // Raised from 30 s: on the real deployment a cold start plus the Lighthouse
+  // run can exceed 30 s, which dropped SSR index run 1.
+  timeout: 120 * 1000,
   expect: {
     /**
      * Maximum time expect() should wait for the condition to be met.
