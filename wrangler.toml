@@ -1,5 +1,7 @@
+name = "ssg-benchmark"
+pages_build_output_dir = "dist"
 compatibility_date = "2023-01-12"
 kv_namespaces = [
-  { binding = "COMMENTS", id = "50185bf2092b42c0ba44c818d9f977e1", preview_id = "a21495ab74f949eb92bef60ef65e4093" },
-  { binding = "PAGE_CACHE", id = "5826cf92dfda47b59362c1e4e0f0ce29", preview_id = "29cf95e9c1f74b4398952e6be380c3c9" }
+  { binding = "COMMENTS", id = "86e88c71e0a54ce196519026d76b1c83", preview_id = "822f720c9e5043cc8b852c3c0bc49208" },
+  { binding = "PAGE_CACHE", id = "770197e133f54636b4911ef6a0391172", preview_id = "d9da7f5e63fc49e894e7ac35a10f361c" }
 ]

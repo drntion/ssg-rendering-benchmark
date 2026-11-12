@@ -34,7 +34,11 @@
     "autocannon:local:csr": "autocannon -d=30 http://127.0.0.1:8788/csr/posts/",
     "autocannon:local:csr-api": "autocannon -d=30 http://127.0.0.1:8788/api/csr/posts",
     "playwright": "playwright test",
-    "preview": "npm run build:cloudflare && wrangler pages dev dist --port 8788 --compatibility-date=2023-01-12"
+    "preview": "npm run build:cloudflare && wrangler pages dev dist --port 8788 --compatibility-date=2023-01-12",
+    "cf:setup-kv": "node ./scripts/setup-kv.mjs",
+    "cf:create-project": "wrangler pages project create ssg-benchmark --production-branch main",
+    "cf:deploy": "npm run build:cloudflare && npx --yes wrangler@3.114.17 pages deploy --branch main",
+    "cf:clear-isr": "node ./scripts/clear-isr-cache.mjs"
   },
   "keywords": [],
   "author": "",

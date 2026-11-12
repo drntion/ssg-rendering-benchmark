@@ -59,12 +59,20 @@ npm run preview              # baut dist/ (SSG + CSR) und startet http://127.0.0
 #   /edge-with-isr/posts/  ISR (braucht KV-Namespace PAGE_CACHE)
 #   /csr/posts/       CSR
 
-# Deployen (eigenes Cloudflare-Konto)
-# 1. wrangler login
-# 2. KV-Namespaces anlegen (README) und IDs in wrangler.toml eintragen
-# 3. Cloudflare Pages: Build-Befehl `npm run build:cloudflare`, Output-Verzeichnis `dist`
+# Deployen (eigenes Cloudflare-Konto, Gratis-Plan reicht)
+npx wrangler login           # einmalig, öffnet den Browser
+npm run cf:setup-kv          # legt COMMENTS + PAGE_CACHE an, schreibt IDs in wrangler.toml
+npm run cf:create-project    # legt das Pages-Projekt "ssg-benchmark" an (einmalig)
+npm run cf:deploy            # baut dist/ und lädt dist/ + functions/ hoch
+# Danach einmalig im Dashboard (Workers & Pages > ssg-benchmark > Settings > Functions):
+#   - KV namespace bindings (Production): COMMENTS -> worker-COMMENTS,
+#                                         PAGE_CACHE -> worker-PAGE_CACHE
+#   - Compatibility date (Production): 2023-01-12
+# Wrangler 2 liest für Pages die Bindings NICHT aus wrangler.toml.
+# Nach dem Ändern der Settings einmal neu deployen (npm run cf:deploy).
 
-# Messen (vor jedem Lauf den ISR-Cache in Cloudflare leeren!)
+# Messen (vor jedem Lauf den ISR-Cache leeren!)
+npm run cf:clear-isr
 CF_URL=https://<projekt>.pages.dev NETLIFY_URL=none npm run playwright
 CF_URL=https://<projekt>.pages.dev NETLIFY_URL=none npm run autocannon
 ```

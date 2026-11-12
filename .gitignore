@@ -3,5 +3,5 @@ dist
 /test-results/
 /playwright-report/
 /playwright/.cache/
-/benchmark-output/
+/benchmark-output*/
 
