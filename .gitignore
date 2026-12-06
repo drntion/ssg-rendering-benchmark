@@ -5,3 +5,6 @@ dist
 /playwright/.cache/
 /benchmark-output*/
 
+.wrangler/
+.env*
+.dev.vars
