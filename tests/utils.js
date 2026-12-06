@@ -108,6 +108,48 @@ function printTable() {
   console.log(rows.join(""));
 }
 
+// Observed values: what the browser actually measured during the (unthrottled)
+// page load, before Lighthouse's simulation estimates throttled timings.
+// The simulation misjudges CSR, whose first paint waits for the JS -> API
+// chain; the observed values do not have that problem but depend on the
+// connection of the measuring machine.
+// Columns: FCP run 1, median, average | LCP run 1, median, average
+function printObservedTable() {
+  const rows = [];
+
+  VARIANTS.forEach(({ prefix, label }) => {
+    [
+      ["index", "index"],
+      ["page", "post"],
+    ].forEach(([pageType, name]) => {
+      const fcp = summarize(
+        readMetric(`${prefix}-${pageType}-`, "observedFirstContentfulPaint")
+      );
+      const lcp = summarize(
+        readMetric(`${prefix}-${pageType}-`, "observedLargestContentfulPaint")
+      );
+
+      if (!fcp || !lcp) return;
+
+      rows.push(
+        `${label} ${name} & ${[
+          fcp.firstRun,
+          fcp.median,
+          fcp.average,
+          lcp.firstRun,
+          lcp.median,
+          lcp.average,
+        ]
+          .map(Math.round)
+          .join(" & ")} \\\\\n`
+      );
+    });
+  });
+
+  console.log("Observed (unthrottled) FCP and LCP:");
+  console.log(rows.join(""));
+}
+
 // As in the original study: run 1 is reported separately (cold caches, ISR
 // first render); median and average are computed over runs 2-5.
 // readAudits() returns one slot per run (null if that run is missing), so a
@@ -147,7 +189,13 @@ function average(values) {
   return sum / values.length;
 }
 
-function readAudits(pageType, auditType) {
+// Like readAudits(), but reads a value from the "metrics" audit, which holds
+// the observed (unthrottled) timings next to the simulated ones.
+function readMetric(pageType, metric) {
+  return readAudits(pageType, "metrics", (audit) => audit.details.items[0][metric]);
+}
+
+function readAudits(pageType, auditType, pick = (audit) => audit["numericValue"]) {
   // Sort numerically by run number so run 10 does not come before run 2.
   const files = glob
     .sync("benchmark-output/" + pageType + "*-audit.json")
@@ -160,7 +208,7 @@ function readAudits(pageType, auditType) {
 
   files.forEach((f) => {
     values[runNumber(f) - 1] =
-      JSON.parse(fs.readFileSync(f))["audits"][auditType]["numericValue"];
+      pick(JSON.parse(fs.readFileSync(f))["audits"][auditType]);
   });
 
   return values;
@@ -174,4 +222,10 @@ function range(n, customizer = (i) => i) {
   return Array.from(Array(n), (_, i) => customizer(i));
 }
 
-module.exports = { getReportsConfiguration, printCSV, printTable, readAudits };
+module.exports = {
+  getReportsConfiguration,
+  printCSV,
+  printTable,
+  printObservedTable,
+  readAudits,
+};

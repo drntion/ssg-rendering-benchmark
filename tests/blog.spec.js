@@ -2,7 +2,12 @@
 const { test } = require("@playwright/test");
 const { playAudit } = require("playwright-lighthouse");
 const playwright = require("playwright");
-const { getReportsConfiguration, printCSV, printTable } = require("./utils");
+const {
+  getReportsConfiguration,
+  printCSV,
+  printTable,
+  printObservedTable,
+} = require("./utils");
 const { range } = require("../utils");
 
 // Deployment URLs. Defaults are the original study's deployments; set these to
@@ -12,6 +17,14 @@ const { range } = require("../utils");
 const CF_URL = process.env.CF_URL || "https://ssg-benchmark.pages.dev";
 const NETLIFY_URL =
   process.env.NETLIFY_URL || "https://ssg-benchmark.netlify.app";
+
+// Lighthouse throttling method. "simulate" (default, as in the original study)
+// loads the page at full speed and estimates throttled timings afterwards.
+// That estimate misjudges client-side rendering, where the first paint waits
+// for the JS -> API chain. "devtools" throttles the browser for real with the
+// same mobile profile, so that chain is actually measured.
+//   THROTTLING=devtools npm run playwright
+const THROTTLING = process.env.THROTTLING || "simulate";
 
 const thresholds = {
   performance: 50,
@@ -39,6 +52,7 @@ if (NETLIFY_URL !== "none") {
 test.afterAll(() => {
   printCSV();
   printTable();
+  printObservedTable();
 });
 
 // The idea is to run similar test cases at the same time to avoid
@@ -73,6 +87,7 @@ async function auditBlogIndex(type, prefix, name, n) {
     page,
     url: `${prefix}/${name}/posts/`,
     thresholds,
+    opts: { throttlingMethod: THROTTLING },
     reports: getReportsConfiguration(type + "-" + name.replace("/", "-") + "-index-" + n),
     port,
   });
@@ -93,13 +108,21 @@ async function auditBlogPage(type, prefix, name, n) {
   // measures it. For CSR the links appear only after client rendering; the
   // locator waits for them automatically, so this works for every variant.
   const href = await page.locator("a").first().getAttribute("href");
-  const url = new URL(href, page.url()).href;
+  // The templates link to "./<id>" without a trailing slash. For static files
+  // Cloudflare Pages answers that with a 308 redirect to "./<id>/", which adds
+  // one extra request to SSG and CSR but not to the edge routes. Measure every
+  // variant at its final URL (all answer "/<id>/" with 200), so the comparison
+  // is not skewed by the redirect.
+  const target = new URL(href, page.url());
+  if (!target.pathname.endsWith("/")) target.pathname += "/";
+  const url = target.href;
   await page.goto("about:blank");
 
   await playAudit({
     page,
     url,
     thresholds,
+    opts: { throttlingMethod: THROTTLING },
     reports: getReportsConfiguration(type + "-" + name.replace("/", "-") + "-page-" + n),
     port,
   });
